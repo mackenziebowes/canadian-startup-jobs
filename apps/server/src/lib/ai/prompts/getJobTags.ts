@@ -1,24 +1,28 @@
-export const getJobTags = (job: string, markdown: string, links: string[], url: string) => `
+export const getJobTags = (org: string, markdown: string, url: string) => `
 ## Context:
 
-Investigating a job posting at:
+Currently Investigating the job associated with the following URL:
 ---
 ${url}
 
-### Job Markdown Content:
+### Job Page Markdown Content:
 ${markdown}
 
-### Links on page:
-${JSON.stringify(links)}
-
-### Collected job object:
-${job}
+### Currently collected data:
+${org}
 
 <!-- /Context -->
 ---
 
 ## Goal:
 
-Use the provided tools to select and apply appropriate tags for this job posting, choosing from Experience Level, Role, Job Type, Province, Industry. Return actions you took.
+Use the provided tools to select and apply appropriate tags for the following joins:
+---
+**jobsExperienceLevels:** job <> experienceLevel,
+**jobsIndustries:** job <> industries,
+**jobsJobTypes:** job <> jobType,
+**jobsRoles:** jobs <> roles,
+**jobsProvinces:** jobs <> provinces,
 
+<!-- /Goal -->
 `;

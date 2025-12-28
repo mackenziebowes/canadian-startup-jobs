@@ -3,7 +3,7 @@ import {
   update_experienceLevels,
   delete_experienceLevels,
   get_experienceLevels,
-} from "@/functions/tags/experienceLevels";
+} from "@/db/functions/tags/experienceLevels";
 import { Hono } from "hono";
 
 const app = new Hono();
@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_experienceLevels });
+  return c.json(default_experienceLevels);
 });
 
 app.post("/", async (c) => {

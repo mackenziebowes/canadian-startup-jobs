@@ -3,7 +3,7 @@ import {
   update_industries,
   delete_industries,
   get_industries,
-} from "@/functions/tags/industries";
+} from "@/db/functions/tags/industries";
 import { Hono } from "hono";
 
 const app = new Hono();
@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_industries });
+  return c.json(default_industries);
 });
 
 app.post("/", async (c) => {

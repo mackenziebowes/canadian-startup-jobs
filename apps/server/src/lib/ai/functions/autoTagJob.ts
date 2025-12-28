@@ -1,25 +1,10 @@
-import { Experimental_Agent as Agent, stepCountIs } from "ai";
-import { google } from "@ai-sdk/google";
+
 import { prompts } from "../prompts";
-import { readPage, searchSite, listJobTags, createTag, connectJobToTag } from "@/lib/ai/tools";
-import { observePrepareSteps } from "../observability";
+import { jobTaggingAgent } from "../agents/jobTaggingAgent";
 
-const taggingAgent = new Agent({
-  model: google("gemini-2.5-pro"),
-  tools: {
-    readPage,
-    searchSite,
-    listTags: listJobTags,
-    createTag,
-    connectJobToTag,
-  },
-  stopWhen: stepCountIs(10),
-  prepareStep: observePrepareSteps("Tagging - Job"),
-});
-
-const getTagData = async (job: string, markdown: string, links: string[], url: string) => {
-  const result = await taggingAgent.generate({
-    prompt: prompts.getJobTags(job, markdown, links, url),
+const getTagData = async (job: string, markdown: string, url: string) => {
+  const result = await jobTaggingAgent.generate({
+    prompt: prompts.getJobTags(job, markdown, url),
   });
 
   console.log("Job Tagging Agent Result Steps:", result.steps.length);
@@ -34,6 +19,6 @@ const getTagData = async (job: string, markdown: string, links: string[], url: s
   return result;
 };
 
-export const autoTagJob = async (flatJob: string, markdown: string, links: string[], url: string) => {
-  await getTagData(flatJob, markdown, links, url);
+export const autoTagJobs = async (flatJob: string, markdown: string, url: string) => {
+  await getTagData(flatJob, markdown, url);
 };

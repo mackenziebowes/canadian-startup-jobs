@@ -3,7 +3,7 @@ import {
   update_jobTypes,
   delete_jobTypes,
   get_jobTypes,
-} from "@/functions/tags/jobTypes";
+} from "@/db/functions/tags/jobTypes";
 import { Hono } from "hono";
 
 const app = new Hono();
@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_jobTypes });
+  return c.json(default_jobTypes);
 });
 
 app.post("/", async (c) => {

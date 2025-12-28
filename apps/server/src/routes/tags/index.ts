@@ -10,11 +10,11 @@ import teamSize from "./teamSize";
 const app = new Hono();
 
 app.route("/experience-levels", experienceLevels);
-app.route("/industries", industries);
-app.route("/job-types", jobTypes);
 app.route("/provinces", provinces);
-app.route("/raising-stage", raisingStage);
+app.route("/job-types", jobTypes);
+app.route("/industries", industries);
 app.route("/roles", roles);
+app.route("/raising-stage", raisingStage);
 app.route("/team-size", teamSize);
 
 export default app;
