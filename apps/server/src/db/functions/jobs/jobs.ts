@@ -19,8 +19,22 @@
 // | `created_at` | `date` | Yes | `[object Object]` |
 // | `updated_at` | `date` | Yes | `[object Object]` |
 
-import { eq, asc, desc, inArray, and, sql } from "drizzle-orm";
-import { db, jobs, organizations, provinces, jobTypes, experienceLevels, industries, roles } from "@canadian-startup-jobs/db";
+import { eq, asc, desc, and, inArray } from "drizzle-orm";
+import {
+  db,
+  jobs,
+  organizations,
+  provinces,
+  jobTypes,
+  experienceLevels,
+  industries,
+  roles,
+  jobsProvinces,
+  jobsJobTypes,
+  jobsExperienceLevels,
+  jobsIndustries,
+  jobsRoles,
+} from "@canadian-startup-jobs/db";
 import { z } from "zod";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { orgPivots } from "@/db/functions/pivots/orgs";
@@ -118,60 +132,104 @@ const getJobById = async (id: number): Promise<jobsSelect> => {
 };
 
 const countJobs = async (filters?: FilterOptions) => {
-  if (!filters || Object.keys(filters).length === 0) {
+  const hasActiveFilters = filters && Object.values(filters).some(v => v !== undefined);
+  if (!hasActiveFilters) {
     const count = await db.$count(jobs);
     return count;
   }
 
-  const conditions = [];
+  const filteredJobIds = new Set<number>();
 
   if (filters.provinceId) {
     const pivot = await db
-      .select({ jobId: jobPivots.provinces.jobId })
-      .from(jobPivots.provinces)
-      .where(eq(jobPivots.provinces.provinceId, filters.provinceId));
-    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+      .select({ jobId: jobsProvinces.jobId })
+      .from(jobsProvinces)
+      .where(eq(jobsProvinces.provinceId, filters.provinceId));
+    pivot.forEach(p => filteredJobIds.add(p.jobId));
   }
 
   if (filters.jobTypeId) {
     const pivot = await db
-      .select({ jobId: jobPivots.jobType.jobId })
-      .from(jobPivots.jobType)
-      .where(eq(jobPivots.jobType.jobTypeId, filters.jobTypeId));
-    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+      .select({ jobId: jobsJobTypes.jobId })
+      .from(jobsJobTypes)
+      .where(eq(jobsJobTypes.jobTypeId, filters.jobTypeId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+
+    if (filteredJobIds.size > 0) {
+      const intersection = new Set<number>();
+      filteredJobIds.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
+      });
+      filteredJobIds.clear();
+      intersection.forEach(id => filteredJobIds.add(id));
+    } else {
+      pivotIds.forEach(id => filteredJobIds.add(id));
+    }
   }
 
   if (filters.experienceLevelId) {
     const pivot = await db
-      .select({ jobId: jobPivots.experienceLevel.jobId })
-      .from(jobPivots.experienceLevel)
-      .where(eq(jobPivots.experienceLevel.experienceLevelId, filters.experienceLevelId));
-    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+      .select({ jobId: jobsExperienceLevels.jobId })
+      .from(jobsExperienceLevels)
+      .where(eq(jobsExperienceLevels.experienceLevelId, filters.experienceLevelId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+
+    if (filteredJobIds.size > 0) {
+      const intersection = new Set<number>();
+      filteredJobIds.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
+      });
+      filteredJobIds.clear();
+      intersection.forEach(id => filteredJobIds.add(id));
+    } else {
+      pivotIds.forEach(id => filteredJobIds.add(id));
+    }
   }
 
   if (filters.industryId) {
     const pivot = await db
-      .select({ jobId: jobPivots.industry.jobId })
-      .from(jobPivots.industry)
-      .where(eq(jobPivots.industry.industryId, filters.industryId));
-    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+      .select({ jobId: jobsIndustries.jobId })
+      .from(jobsIndustries)
+      .where(eq(jobsIndustries.industryId, filters.industryId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+
+    if (filteredJobIds.size > 0) {
+      const intersection = new Set<number>();
+      filteredJobIds.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
+      });
+      filteredJobIds.clear();
+      intersection.forEach(id => filteredJobIds.add(id));
+    } else {
+      pivotIds.forEach(id => filteredJobIds.add(id));
+    }
   }
 
   if (filters.roleId) {
     const pivot = await db
-      .select({ jobId: jobPivots.roles.jobId })
-      .from(jobPivots.roles)
-      .where(eq(jobPivots.roles.roleId, filters.roleId));
-    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+      .select({ jobId: jobsRoles.jobId })
+      .from(jobsRoles)
+      .where(eq(jobsRoles.roleId, filters.roleId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+
+    if (filteredJobIds.size > 0) {
+      const intersection = new Set<number>();
+      filteredJobIds.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
+      });
+      filteredJobIds.clear();
+      intersection.forEach(id => filteredJobIds.add(id));
+    } else {
+      pivotIds.forEach(id => filteredJobIds.add(id));
+    }
   }
 
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-  const count = await db.$count(jobs, whereClause);
-  return count;
-}
+  return filteredJobIds.size;
+};
 
 const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOptions): Promise<jobsSelect[]> => {
-  if (!filters || Object.keys(filters).length === 0) {
+  const hasActiveFilters = filters && Object.values(filters).some(v => v !== undefined);
+  if (!hasActiveFilters) {
     return await db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(take).offset(skip);
   }
 
@@ -179,22 +237,26 @@ const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOpt
 
   if (filters.provinceId) {
     const pivot = await db
-      .select({ jobId: jobPivots.provinces.jobId })
-      .from(jobPivots.provinces)
-      .where(eq(jobPivots.provinces.provinceId, filters.provinceId));
+      .select({ jobId: jobsProvinces.jobId })
+      .from(jobsProvinces)
+      .where(eq(jobsProvinces.provinceId, filters.provinceId));
     pivot.forEach(p => jobIdsToFilter.add(p.jobId));
   }
 
   if (filters.jobTypeId) {
     const pivot = await db
-      .select({ jobId: jobPivots.jobType.jobId })
-      .from(jobPivots.jobType)
-      .where(eq(jobPivots.jobType.jobTypeId, filters.jobTypeId));
+      .select({ jobId: jobsJobTypes.jobId })
+      .from(jobsJobTypes)
+      .where(eq(jobsJobTypes.jobTypeId, filters.jobTypeId));
     const pivotIds = new Set(pivot.map(p => p.jobId));
+
     if (jobIdsToFilter.size > 0) {
-      pivotIds.forEach(id => {
-        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      const intersection = new Set<number>();
+      jobIdsToFilter.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
       });
+      jobIdsToFilter.clear();
+      intersection.forEach(id => jobIdsToFilter.add(id));
     } else {
       pivotIds.forEach(id => jobIdsToFilter.add(id));
     }
@@ -202,14 +264,18 @@ const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOpt
 
   if (filters.experienceLevelId) {
     const pivot = await db
-      .select({ jobId: jobPivots.experienceLevel.jobId })
-      .from(jobPivots.experienceLevel)
-      .where(eq(jobPivots.experienceLevel.experienceLevelId, filters.experienceLevelId));
+      .select({ jobId: jobsExperienceLevels.jobId })
+      .from(jobsExperienceLevels)
+      .where(eq(jobsExperienceLevels.experienceLevelId, filters.experienceLevelId));
     const pivotIds = new Set(pivot.map(p => p.jobId));
+
     if (jobIdsToFilter.size > 0) {
-      pivotIds.forEach(id => {
-        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      const intersection = new Set<number>();
+      jobIdsToFilter.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
       });
+      jobIdsToFilter.clear();
+      intersection.forEach(id => jobIdsToFilter.add(id));
     } else {
       pivotIds.forEach(id => jobIdsToFilter.add(id));
     }
@@ -217,14 +283,18 @@ const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOpt
 
   if (filters.industryId) {
     const pivot = await db
-      .select({ jobId: jobPivots.industry.jobId })
-      .from(jobPivots.industry)
-      .where(eq(jobPivots.industry.industryId, filters.industryId));
+      .select({ jobId: jobsIndustries.jobId })
+      .from(jobsIndustries)
+      .where(eq(jobsIndustries.industryId, filters.industryId));
     const pivotIds = new Set(pivot.map(p => p.jobId));
+
     if (jobIdsToFilter.size > 0) {
-      pivotIds.forEach(id => {
-        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      const intersection = new Set<number>();
+      jobIdsToFilter.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
       });
+      jobIdsToFilter.clear();
+      intersection.forEach(id => jobIdsToFilter.add(id));
     } else {
       pivotIds.forEach(id => jobIdsToFilter.add(id));
     }
@@ -232,14 +302,18 @@ const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOpt
 
   if (filters.roleId) {
     const pivot = await db
-      .select({ jobId: jobPivots.roles.jobId })
-      .from(jobPivots.roles)
-      .where(eq(jobPivots.roles.roleId, filters.roleId));
+      .select({ jobId: jobsRoles.jobId })
+      .from(jobsRoles)
+      .where(eq(jobsRoles.roleId, filters.roleId));
     const pivotIds = new Set(pivot.map(p => p.jobId));
+
     if (jobIdsToFilter.size > 0) {
-      pivotIds.forEach(id => {
-        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      const intersection = new Set<number>();
+      jobIdsToFilter.forEach(id => {
+        if (pivotIds.has(id)) intersection.add(id);
       });
+      jobIdsToFilter.clear();
+      intersection.forEach(id => jobIdsToFilter.add(id));
     } else {
       pivotIds.forEach(id => jobIdsToFilter.add(id));
     }
