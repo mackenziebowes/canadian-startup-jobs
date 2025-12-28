@@ -19,7 +19,7 @@
 // | `created_at` | `date` | Yes | `[object Object]` |
 // | `updated_at` | `date` | Yes | `[object Object]` |
 
-import { eq, asc, desc, inArray } from "drizzle-orm";
+import { eq, asc, desc, inArray, and, sql } from "drizzle-orm";
 import { db, jobs, organizations, provinces, jobTypes, experienceLevels, industries, roles } from "@canadian-startup-jobs/db";
 import { z } from "zod";
 import { AppError, ERROR_CODES } from "@/lib/errors";
@@ -67,6 +67,14 @@ const config_jobs = {
   },
 };
 
+type FilterOptions = {
+  provinceId?: number;
+  jobTypeId?: number;
+  experienceLevelId?: number;
+  industryId?: number;
+  roleId?: number;
+};
+
 const orderAsc = asc(jobs.id);
 const orderDesc = desc(jobs.id);
 const orderStatement = (order?: "asc" | "desc"): typeof orderAsc => {
@@ -109,8 +117,140 @@ const getJobById = async (id: number): Promise<jobsSelect> => {
   return result[0];
 };
 
-const listJobs = async (skip: number = 0, take: number = 10): Promise<jobsSelect[]> => {
-  return await db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(take).offset(skip);
+const countJobs = async (filters?: FilterOptions) => {
+  if (!filters || Object.keys(filters).length === 0) {
+    const count = await db.$count(jobs);
+    return count;
+  }
+
+  const conditions = [];
+
+  if (filters.provinceId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.provinces.jobId })
+      .from(jobPivots.provinces)
+      .where(eq(jobPivots.provinces.provinceId, filters.provinceId));
+    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+  }
+
+  if (filters.jobTypeId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.jobType.jobId })
+      .from(jobPivots.jobType)
+      .where(eq(jobPivots.jobType.jobTypeId, filters.jobTypeId));
+    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+  }
+
+  if (filters.experienceLevelId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.experienceLevel.jobId })
+      .from(jobPivots.experienceLevel)
+      .where(eq(jobPivots.experienceLevel.experienceLevelId, filters.experienceLevelId));
+    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+  }
+
+  if (filters.industryId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.industry.jobId })
+      .from(jobPivots.industry)
+      .where(eq(jobPivots.industry.industryId, filters.industryId));
+    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+  }
+
+  if (filters.roleId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.roles.jobId })
+      .from(jobPivots.roles)
+      .where(eq(jobPivots.roles.roleId, filters.roleId));
+    conditions.push(inArray(jobs.id, pivot.map(p => p.jobId)));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const count = await db.$count(jobs, whereClause);
+  return count;
+}
+
+const listJobs = async (skip: number = 0, take: number = 10, filters?: FilterOptions): Promise<jobsSelect[]> => {
+  if (!filters || Object.keys(filters).length === 0) {
+    return await db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(take).offset(skip);
+  }
+
+  const jobIdsToFilter = new Set<number>();
+
+  if (filters.provinceId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.provinces.jobId })
+      .from(jobPivots.provinces)
+      .where(eq(jobPivots.provinces.provinceId, filters.provinceId));
+    pivot.forEach(p => jobIdsToFilter.add(p.jobId));
+  }
+
+  if (filters.jobTypeId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.jobType.jobId })
+      .from(jobPivots.jobType)
+      .where(eq(jobPivots.jobType.jobTypeId, filters.jobTypeId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+    if (jobIdsToFilter.size > 0) {
+      pivotIds.forEach(id => {
+        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      });
+    } else {
+      pivotIds.forEach(id => jobIdsToFilter.add(id));
+    }
+  }
+
+  if (filters.experienceLevelId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.experienceLevel.jobId })
+      .from(jobPivots.experienceLevel)
+      .where(eq(jobPivots.experienceLevel.experienceLevelId, filters.experienceLevelId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+    if (jobIdsToFilter.size > 0) {
+      pivotIds.forEach(id => {
+        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      });
+    } else {
+      pivotIds.forEach(id => jobIdsToFilter.add(id));
+    }
+  }
+
+  if (filters.industryId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.industry.jobId })
+      .from(jobPivots.industry)
+      .where(eq(jobPivots.industry.industryId, filters.industryId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+    if (jobIdsToFilter.size > 0) {
+      pivotIds.forEach(id => {
+        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      });
+    } else {
+      pivotIds.forEach(id => jobIdsToFilter.add(id));
+    }
+  }
+
+  if (filters.roleId) {
+    const pivot = await db
+      .select({ jobId: jobPivots.roles.jobId })
+      .from(jobPivots.roles)
+      .where(eq(jobPivots.roles.roleId, filters.roleId));
+    const pivotIds = new Set(pivot.map(p => p.jobId));
+    if (jobIdsToFilter.size > 0) {
+      pivotIds.forEach(id => {
+        if (!jobIdsToFilter.has(id)) jobIdsToFilter.delete(id);
+      });
+    } else {
+      pivotIds.forEach(id => jobIdsToFilter.add(id));
+    }
+  }
+
+  if (jobIdsToFilter.size === 0) {
+    return [];
+  }
+
+  const whereClause = inArray(jobs.id, Array.from(jobIdsToFilter));
+  return await db.select().from(jobs).where(whereClause).orderBy(desc(jobs.createdAt)).limit(take).offset(skip);
 };
 
 const getJobWithRichData = async (id: number): Promise<JobWithRichData> => {
@@ -176,4 +316,4 @@ const getJobWithRichData = async (id: number): Promise<JobWithRichData> => {
   };
 };
 
-export { create_jobs, getJobById, getJobWithRichData, listJobs, jobCreateSchema };
+export { create_jobs, countJobs, getJobById, getJobWithRichData, listJobs, jobCreateSchema };

@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_experienceLevels });
+  return c.json(default_experienceLevels);
 });
 
 app.post("/", async (c) => {

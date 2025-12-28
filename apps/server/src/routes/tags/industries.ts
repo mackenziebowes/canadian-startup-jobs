@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_industries });
+  return c.json(default_industries);
 });
 
 app.post("/", async (c) => {

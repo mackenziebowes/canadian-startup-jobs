@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_roles });
+  return c.json(default_roles);
 });
 
 app.post("/", async (c) => {

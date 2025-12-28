@@ -20,7 +20,7 @@ app.get("/", async (c) => {
     takeInt,
     orderType,
   );
-  return c.json({ default_provinces });
+  return c.json(default_provinces);
 });
 
 app.post("/", async (c) => {

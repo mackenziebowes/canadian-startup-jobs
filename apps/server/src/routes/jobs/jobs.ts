@@ -1,11 +1,30 @@
-import { create_jobs, getJobWithRichData, listJobs, jobCreateSchema } from "@/db/functions/jobs/jobs";
+import { create_jobs, getJobWithRichData, countJobs, listJobs, jobCreateSchema } from "@/db/functions/jobs/jobs";
 import { Hono } from "hono";
 import { idSchema } from "@/routes/types/types";
+
 const app = new Hono();
 
 app.get("/", async (c) => {
-  const jobs = await listJobs(0, 10);
-  return c.json(jobs);
+  const skip = Number(c.req.query("skip")) || 0;
+  const take = Number(c.req.query("take")) || 10;
+
+  const filters = {
+    provinceId: c.req.query("provinceId") ? Number(c.req.query("provinceId")) : undefined,
+    jobTypeId: c.req.query("jobTypeId") ? Number(c.req.query("jobTypeId")) : undefined,
+    experienceLevelId: c.req.query("experienceLevelId") ? Number(c.req.query("experienceLevelId")) : undefined,
+    industryId: c.req.query("industryId") ? Number(c.req.query("industryId")) : undefined,
+    roleId: c.req.query("roleId") ? Number(c.req.query("roleId")) : undefined,
+  };
+
+  const jobs = await listJobs(skip, take, filters);
+  const countOfJobs = await countJobs(filters);
+
+  const responseObject = {
+    count: countOfJobs,
+    jobs
+  };
+
+  return c.json(responseObject);
 });
 
 app.post("/", async (c) => {
@@ -21,6 +40,7 @@ app.post("/", async (c) => {
   if (!success) {
     return c.json({ error: "Failed to create job" }, 500);
   }
+
   return c.json({ success: true }, 201);
 });
 
