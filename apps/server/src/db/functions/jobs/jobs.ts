@@ -1,24 +1,3 @@
-// Schema
-// ## jobs (`jobs`)
-
-// | Column | Type | Required | Default |
-// | :--- | :--- | :--- | :--- |
-// | `id` | `number` | Yes | - |
-// | `title` | `string` | Yes | - |
-// | `city` | `string` | Yes | - |
-// | `province` | `string` | Yes | - |
-// | `remote_ok` | `boolean` | Yes | - |
-// | `salary_min` | `number` | No | - |
-// | `salary_max` | `number` | No | - |
-// | `description` | `string` | Yes | - |
-// | `company` | `string` | Yes | - |
-// | `job_board_url` | `string` | No | - |
-// | `posting_url` | `string` | No | - |
-// | `is_at_a_startup` | `boolean` | No | - |
-// | `last_scraped_markdown` | `string` | No | - |
-// | `created_at` | `date` | Yes | `[object Object]` |
-// | `updated_at` | `date` | Yes | `[object Object]` |
-
 import { eq, asc, desc, and, inArray } from "drizzle-orm";
 import {
   db,
